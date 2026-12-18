@@ -40,7 +40,7 @@ class BackendHealthMonitor:
 
     def __init__(self, cfg: dict):
         llm = cfg.get("llm", {})
-        self._remote_url: str = llm.get("remote_base_url", "http://192.168.1.74:11434")
+        self._remote_url: str = llm.get("remote_base_url", "http://192.168.0.161:11434")
         self._remote_model: str = llm.get("remote_model", "gemma4:e4b")
         self._local_model: str = llm.get("local", {}).get("model", "local")
         cloud = llm.get("cloud", {})

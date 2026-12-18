@@ -69,7 +69,7 @@ IDLE → SESSION_CHECK → LISTENING → THINKING → IDLE
 
 Four backends selected at runtime by `src/router/router.py`:
 
-- **OllamaBackend** (`remote`): GPU PC at `192.168.1.74:11434` — preferred default when reachable
+- **OllamaBackend** (`remote`): GPU PC at `192.168.0.161:11434` — preferred default when reachable
 - **LlamaCppBackend** (`local`): RPi llama.cpp server at `localhost:8080` — always-available fallback
 - **ClaudeBackend**: Requires `ANTHROPIC_API_KEY`
 - **GeminiBackend**: Requires `GOOGLE_API_KEY`
@@ -98,7 +98,7 @@ API keys go in `.env` (gitignored): `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`.
 
 Key config values:
 - STT model: `base.en` (options: `tiny.en`, `small.en`)
-- LLM remote: Ollama on GPU PC (`192.168.1.74:11434`), model `gemma4:e4b`
+- LLM remote: Ollama on GPU PC (`192.168.0.161:11434`), model `gemma4:e4b`
 - LLM local: llama.cpp server on RPi (`localhost:8080`), model `gemma4-e2b-q4km`, `num_predict: 256`
 - TTS voice: `./voices/en_US-hfc_male-medium.onnx`
 - Wake word: `./models/hey_Poon-dyk_acc_0.83_recall_0.67_fp_4.6.onnx`, threshold `0.4`
@@ -106,4 +106,4 @@ Key config values:
 
 ## Hardware Notes
 
-Target: RPi 5 (16GB). The remote Ollama server (`192.168.1.74:11434`) is a GPU PC on the LAN — if unreachable, the assistant falls back to the local llama.cpp instance automatically. `src/monitor.py` tracks CPU/RAM/temperature.
+Target: RPi 5 (16GB). The remote Ollama server (`192.168.0.161:11434`) is a GPU PC on the LAN — if unreachable, the assistant falls back to the local llama.cpp instance automatically. `src/monitor.py` tracks CPU/RAM/temperature.

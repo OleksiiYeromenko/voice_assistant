@@ -164,7 +164,7 @@ def build_backends(cfg: dict) -> dict:
     """
     backends: dict = {}
     llm_cfg = cfg["llm"]
-    remote_url = llm_cfg.get("remote_base_url", "http://192.168.1.74:11434")
+    remote_url = llm_cfg.get("remote_base_url", "http://192.168.0.161:11434")
     local_url = llm_cfg.get("local_base_url", "http://localhost:8080")
     model_cfg = llm_cfg["local"]
     preferred_remote_model = llm_cfg.get("remote_model", model_cfg["model"])

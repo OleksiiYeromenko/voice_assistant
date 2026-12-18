@@ -73,7 +73,7 @@ Mic → Wake Word (openWakeWord) → STT (faster-whisper)
 
   | Backend | How to enable |
   |---|---|
-  | Remote Ollama (GPU PC) | Running at `192.168.1.74:11434` |
+  | Remote Ollama (GPU PC) | Running at `192.168.0.161:11434` |
   | Local llama.cpp (RPi) | Running at `localhost:8080` |
   | Claude | `ANTHROPIC_API_KEY` in `.env` |
   | Gemini | `GOOGLE_API_KEY` in `.env` |

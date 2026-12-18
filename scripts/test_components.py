@@ -365,7 +365,7 @@ def test_pipeline(query: str | None = None):
 
     cfg = load_config()
     model_cfg = cfg["llm"]["local"]
-    remote_url = cfg["llm"].get("remote_base_url", "http://192.168.1.74:11434")
+    remote_url = cfg["llm"].get("remote_base_url", "http://192.168.0.161:11434")
     local_url = cfg["llm"].get("local_base_url", "http://localhost:11434")
 
     if check_ollama_connectivity(remote_url):
