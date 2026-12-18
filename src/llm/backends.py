@@ -346,6 +346,17 @@ class OllamaBackend:
 # ---------------------------------------------------------------------------
 # llama.cpp server (local RPi)
 # ---------------------------------------------------------------------------
+TOOL_CALL_MARKER = "<|tool_call>"  # Gemma 4; opens a tool call in the raw model output
+
+
+def _marker_start_len(text: str) -> int:
+    """Length of the longest end of ``text`` that could be the start of TOOL_CALL_MARKER."""
+    for n in range(min(len(text), len(TOOL_CALL_MARKER) - 1), 0, -1):
+        if TOOL_CALL_MARKER.startswith(text[-n:]):
+            return n
+    return 0
+
+
 class LlamaCppBackend:
     """llama.cpp server via its OpenAI-compatible /v1/chat/completions API.
 
@@ -534,10 +545,20 @@ class LlamaCppBackend:
         messages: list[dict],
         tools: list[dict] | None = None,
         system: str | None = None,
+        tool_choice: str | None = None,
     ) -> Generator[LLMChunk, None, None]:
+        """Stream a reply. ``tool_choice="none"`` forbids tool calls but keeps the tool list in
+        the prompt, so the cached prefix still matches (dropping it costs ~35 s on the Pi).
+        """
         import httpx
 
         payload = self._build_payload(messages, tools, system)
+        # With "none" the server does not parse tool calls, so one the model writes anyway
+        # arrives as plain text. Cut the reply there or it would be spoken.
+        calls_forbidden = tool_choice == "none"
+        if tool_choice:
+            payload["tool_choice"] = tool_choice
+        held = ""  # end of the text so far that may be the start of TOOL_CALL_MARKER
 
         # index → {name, args_str} — accumulate streamed tool-call fragments
         tool_acc: dict[int, dict] = {}
@@ -571,10 +592,20 @@ class LlamaCppBackend:
 
                         # Text tokens — emit immediately
                         content = delta.get("content")
+                        raw_call = False
+                        if content and calls_forbidden:
+                            content, marker, _ = (held + content).partition(TOOL_CALL_MARKER)
+                            raw_call = bool(marker)
+                            keep = 0 if raw_call else _marker_start_len(content)
+                            held = content[len(content) - keep :]
+                            content = content[: len(content) - keep]
                         if content:
                             if first_token_ms is None:
                                 first_token_ms = (time.perf_counter() - t_start) * 1000
                             yield LLMChunk(text=content, model=self.name)
+                        if raw_call:
+                            log.warning("Dropped a tool call written as text in a no-call reply")
+                            break
 
                         # Tool-call argument fragments — accumulate across chunks
                         for tcd in delta.get("tool_calls", []):
@@ -599,6 +630,9 @@ class LlamaCppBackend:
                                 calls.append(ToolCall(name=acc["name"], arguments=args))
                             yield LLMChunk(tool_calls=calls, model=self.name)
                             tool_acc = {}
+
+            if held:
+                yield LLMChunk(text=held, model=self.name)
 
             total_ms = (time.perf_counter() - t_start) * 1000
             log.info(

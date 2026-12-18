@@ -51,6 +51,9 @@ MAX_TOOL_ROUNDS = 2
 # after these; after any other tool they are withheld (see run_llm_with_tools).
 CHAINING_TOOLS: frozenset[str] = frozenset({"recall"})
 
+# Spoken when the model ends a tool-using turn without any text.
+INCOMPLETE_REPLY = "Sorry, I couldn't finish that. Please ask for one thing at a time."
+
 # Tools that don't need a second LLM call — the tool result is spoken directly.
 # Query tools (get_weather, web_search, recall, etc.) still go through LLM synthesis.
 ACTION_TOOLS: frozenset[str] = frozenset({
@@ -228,10 +231,21 @@ def build_backends(cfg: dict) -> dict:
 # ---------------------------------------------------------------------------
 # LLM streaming with tool calling
 # ---------------------------------------------------------------------------
+def _no_call_options(backend, tools: list[dict]) -> dict:
+    """``stream()`` arguments for a step that must answer in text instead of calling tools.
+
+    Local llama.cpp keeps the tool list and forbids calls, so its cached prompt prefix still
+    matches. The other backends just omit the tools; for them that costs almost nothing.
+    """
+    if isinstance(backend, LlamaCppBackend):
+        return {"tools": tools, "tool_choice": "none"}
+    return {"tools": None}
+
+
 def _create_token_gen(
     backend,
     messages: list[dict],
-    tools: list[dict] | None,
+    tool_options: dict,
     system: str,
     latency: LatencyRecord,
     tool_calls_list: list | None = None,
@@ -247,7 +261,7 @@ def _create_token_gen(
     def token_gen():
         first_token_seen = False
         _generation_ms = 0.0
-        stream = iter(backend.stream(messages, tools=tools, system=system))
+        stream = iter(backend.stream(messages, system=system, **tool_options))
         while True:
             _t0 = time.perf_counter()
             try:
@@ -307,18 +321,19 @@ def run_llm_with_tools(
         text_buffer = ""
         printed_prefix = False
 
-        # After tool calls have been made, don't send tools again — the model
-        # only needs to produce a spoken confirmation, and omitting tools prevents
+        # After tool calls have been made, don't offer tools again — the model
+        # only needs to produce a spoken confirmation, and this prevents
         # it returning a degenerate empty response instead of text. Exception: after
         # a lookup tool (CHAINING_TOOLS) the model may need one more call to act on
         # the result. If that uses up the last round, the forced text-only call
         # below still produces the spoken reply.
-        stream_tools = tools if last_round_tools <= CHAINING_TOOLS else None
+        may_call = last_round_tools <= CHAINING_TOOLS
+        tool_options = {"tools": tools} if may_call else _no_call_options(backend, tools)
 
         token_gen = _create_token_gen(
             backend,
             messages,
-            stream_tools,
+            tool_options,
             system,
             latency,
             tool_calls_list=tool_calls,
@@ -446,7 +461,7 @@ def run_llm_with_tools(
         final_token_gen = _create_token_gen(
             backend,
             messages,
-            None,  # no tools on fallback
+            _no_call_options(backend, tools),
             system,
             latency,
             tool_calls_list=None,
@@ -472,6 +487,17 @@ def run_llm_with_tools(
             if ui_bus is not None:
                 ui_bus.response_complete.emit()
         full_response = text_buffer.strip()
+
+    if not full_response and tools_used:
+        # Happens when the model only tried to call another tool. Say so instead of silence.
+        log.warning("Model gave no spoken answer after its tool calls")
+        full_response = INCOMPLETE_REPLY
+        for text in tts.stream_speak(iter([full_response]), latency=latency):
+            print(text, end="", flush=True)
+        print()
+        if ui_bus is not None:
+            ui_bus.text_chunk.emit(full_response)
+            ui_bus.response_complete.emit()
 
     if full_response:
         log.info(f"Response: {full_response[:500]}")
