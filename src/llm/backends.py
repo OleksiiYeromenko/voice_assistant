@@ -650,7 +650,7 @@ class LlamaCppBackend:
 # Claude (cloud)
 # ---------------------------------------------------------------------------
 class ClaudeBackend:
-    def __init__(self, model: str = "claude-sonnet-4-5-20250929", max_tokens: int = 1024):
+    def __init__(self, model: str = "claude-haiku-5-5", max_tokens: int = 1024):
         import anthropic
 
         self._client = anthropic.Anthropic()  # Uses ANTHROPIC_API_KEY env var
@@ -796,10 +796,16 @@ class ClaudeBackend:
 # Gemini (cloud)
 # ---------------------------------------------------------------------------
 class GeminiBackend:
-    def __init__(self, model: str = "gemini-2.0-flash", max_tokens: int = 1024):
+    def __init__(
+        self,
+        model: str = "gemini-3.5-flash-lite",
+        max_tokens: int = 1024,
+        thinking_level: str = "minimal",
+    ):
         from google import genai
 
         self._client = genai.Client()  # Uses GOOGLE_API_KEY env var
+        self._thinking_level = thinking_level
         self._model = model
         self._max_tokens = max_tokens
 
@@ -822,9 +828,9 @@ class GeminiBackend:
             system_instruction=system or "",
             max_output_tokens=self._max_tokens,
             tools=self._convert_tools(tools) if tools else None,
-            # Disable thinking tokens so function_call turns satisfy Gemini's strict
-            # turn-ordering constraint on thinking models (e.g. gemini-3.x-flash-*).
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
+            # Think as little as the model allows, for fast voice replies. Gemini 3.5+
+            # rejects the older thinking_budget=0 with a 400.
+            thinking_config=types.ThinkingConfig(thinking_level=self._thinking_level),
         )
 
         try:

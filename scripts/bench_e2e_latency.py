@@ -78,8 +78,8 @@ PIPER_VOICE = os.environ.get("VA_TTS_VOICE", "./voices/en_US-hfc_male-medium.onn
 LLAMA_URL = os.environ.get("VA_LLAMA_URL", "http://localhost:8080")
 OLLAMA_URL = os.environ.get("VA_OLLAMA_URL", "http://192.168.1.74:11434")
 OLLAMA_MODEL = os.environ.get("VA_OLLAMA_MODEL", "gemma4:e4b")
-CLAUDE_MODEL = os.environ.get("VA_CLAUDE_MODEL", "claude-haiku-4-5-20251001")
-GEMINI_MODEL = os.environ.get("VA_GEMINI_MODEL", "gemini-2.0-flash")
+CLAUDE_MODEL = os.environ.get("VA_CLAUDE_MODEL", "claude-haiku-5-5")
+GEMINI_MODEL = os.environ.get("VA_GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 # ---------------------------------------------------------------------------

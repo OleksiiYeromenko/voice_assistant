@@ -220,6 +220,7 @@ def build_backends(cfg: dict) -> dict:
         backends["gemini"] = GeminiBackend(
             model=cloud_cfg["model"],
             max_tokens=cloud_cfg["max_tokens"],
+            thinking_level=cloud_cfg.get("thinking_level", "minimal"),
         )
         log.info("Gemini backend registered")
     except Exception as e:
