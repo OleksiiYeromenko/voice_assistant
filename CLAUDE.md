@@ -87,6 +87,7 @@ Available tools: `get_weather`, `web_search`, `get_time`, `add_to_shopping_list`
 ### Memory (`src/memory.py`)
 
 - **Markdown files** (git-tracked, human-editable): `memory/PERSONA.md` (system prompt, read-only at runtime), `memory/USER.md` (user preferences + dated facts, written by `remember` tool)
+- **Prompt order (KV cache)**: the system prompt must not change while the app runs — the chat template puts tool schemas after it, so any change forces a full ~80 s prefill on the Pi. Profile/facts are read once at startup; changing data (radio status, newly remembered items) goes into the newest user message via `_build_turn_context` in `src/state_machine.py`
 - **SQLite** (`data/memory.db`): Session summaries only; auto-rotated on inactivity timeout with background LLM summarization
 
 ## Configuration

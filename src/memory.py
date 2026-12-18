@@ -115,6 +115,10 @@ class MarkdownMemoryStore:
             self._persona = ""
             log.warning(f"Persona file not found: {self._persona_path}")
 
+        # Profile and facts as of startup; see build_system_prompt() for why they are frozen.
+        self._startup_profile = self._read_profile()
+        self._startup_facts = self._read_recent_facts()
+
         # SQLite for sessions only
         self._conn = self._connect(db_path)
         self._create_tables()
@@ -387,42 +391,61 @@ class MarkdownMemoryStore:
     # System prompt assembly
     # ------------------------------------------------------------------
     def build_system_prompt(self, model_info: str = "") -> str:
-        """Assemble the full system prompt from .md files + session data.
+        """Assemble the fixed system prompt: persona, model info, profile and facts.
 
-        Token budget: ~930 tokens (PERSONA.md is ~740 of it; the 14 tool schemas add
-        ~1.3k more, sent separately). Rough breakdown:
-          PERSONA.md:  ~740 tokens
-          Profile:     ~40 tokens (preferences as imperatives)
-          Facts:       ~100 tokens (last 10)
-          Session:     ~30 tokens (latest summary)
-          Model info:  ~20 tokens
+        Must stay byte-identical while the app runs: llama.cpp only reuses its KV cache for
+        an identical prefix, and the chat template puts the tool schemas AFTER this text, so
+        one changed character costs a full prefill (~80 s on the Pi). Profile and facts are
+        therefore the ones read at startup; anything that changes later goes through
+        build_memory_update() into the newest user message.
+
+        Token budget: ~950 tokens (PERSONA.md is ~770 of it; the 14 tool schemas add
+        ~1.1k more, sent separately).
         """
         parts = [self._persona]
 
         if model_info:
             parts.append(f"\n<current_model>\n{model_info}\n</current_model>")
 
-        # User profile as imperative instructions
-        profile = self._read_profile()
-        user_name = profile.pop("user_name", None)
-        user_lines: list[str] = []
-        if user_name:
-            user_lines.append(f"User's name: {user_name}")
-        if profile:
-            user_lines.append("User preferences (ALWAYS follow these):")
-            for key, val in profile.items():
-                instruction = self._preference_to_instruction(key, val)
-                user_lines.append(f"- {instruction}")
+        user_lines = self._profile_lines(self._startup_profile)
         if user_lines:
             parts.append("\n<user_profile>\n" + "\n".join(user_lines) + "\n</user_profile>")
 
-        # Known facts (last N)
-        facts = self._read_recent_facts()
-        if facts:
-            fact_lines = "\n".join(f"- {f}" for f in facts)
+        if self._startup_facts:
+            fact_lines = "\n".join(f"- {f}" for f in self._startup_facts)
             parts.append(f"\n<known_facts>\n{fact_lines}\n</known_facts>")
 
         return "\n".join(parts)
+
+    def build_memory_update(self) -> str:
+        """Preferences and facts saved since startup, or "" if there are none.
+
+        Meant for the newest user message, never for the system prompt (see
+        build_system_prompt). They move into the system prompt on the next app start.
+        """
+        changed = {
+            k: v for k, v in self._read_profile().items() if self._startup_profile.get(k) != v
+        }
+        lines = self._profile_lines(changed)
+        new_facts = [f for f in self._read_recent_facts() if f not in self._startup_facts]
+        lines.extend(f"- {f}" for f in new_facts)
+        if not lines:
+            return ""
+        return (
+            "<memory_update>\nNewer than the user profile and known facts; "
+            "if they conflict, follow these:\n" + "\n".join(lines) + "\n</memory_update>"
+        )
+
+    def _profile_lines(self, profile: dict[str, str]) -> list[str]:
+        """Render preferences as prompt lines (name first, the rest as instructions)."""
+        lines: list[str] = []
+        if profile.get("user_name"):
+            lines.append(f"User's name: {profile['user_name']}")
+        prefs = {k: v for k, v in profile.items() if k != "user_name"}
+        if prefs:
+            lines.append("User preferences (ALWAYS follow these):")
+            lines.extend(f"- {self._preference_to_instruction(k, v)}" for k, v in prefs.items())
+        return lines
 
     @staticmethod
     def _preference_to_instruction(key: str, value: str) -> str:

@@ -33,6 +33,30 @@ class InputMode(Enum):
     TEXT = auto()
 
 
+def recent_history(conversation: list[dict], min_messages: int = 6) -> list[dict]:
+    """Last ``min_messages`` messages, extended back to the start of the turn they cut into.
+
+    Starting mid-turn can leave a tool result without the call that made it, which the
+    Claude API rejects, or an answer without its question.
+    """
+    start = max(0, len(conversation) - min_messages)
+    while start > 0 and conversation[start]["role"] != "user":
+        start -= 1
+    return conversation[start:]
+
+
+def with_turn_context(messages: list[dict], context: str) -> list[dict]:
+    """Return ``messages`` with ``context`` put before the text of the newest user message.
+
+    Changing data goes last so everything before it stays cached. The newest message is
+    copied, so the context is sent once and never stored in conversation history.
+    """
+    if not context:
+        return list(messages)
+    last = messages[-1]
+    return [*messages[:-1], {**last, "content": f"{context}\n\n{last['content']}"}]
+
+
 class AssistantFSM:
     """Finite state machine orchestrating the voice assistant pipeline.
 
@@ -291,8 +315,8 @@ class AssistantFSM:
         self.conversation.append({"role": "user", "content": decision.cleaned_text})
         # Include tool call and tool result messages so the small local model sees
         # the full tool-call pattern and doesn't copy canned responses verbatim.
-        # Keep last 6 conversational turns to limit context size on the RPi.
-        recent = self.conversation[-6:]
+        # Only recent messages are sent, to limit context size on the RPi.
+        recent = with_turn_context(recent_history(self.conversation), self._build_turn_context())
 
         system_prompt = self._build_system_prompt(backend, decision.backend_key)
 
@@ -427,24 +451,30 @@ class AssistantFSM:
         return State.IDLE, {}
 
     def _build_system_prompt(self, backend, backend_key: str) -> str:
-        """System prompt for ``backend``: persona + memory + model info + radio status."""
+        """Fixed system prompt for ``backend``. Changing data belongs in _build_turn_context."""
         from src.main import model_info_line
 
         model_info = model_info_line(backend, backend_key)
-        system_prompt = (
-            self.memory.build_system_prompt(model_info=model_info) if self.memory else ""
-        )
+        return self.memory.build_system_prompt(model_info=model_info) if self.memory else ""
 
-        # Inject current radio station so the LLM can answer status questions
+    def _build_turn_context(self) -> str:
+        """Data that changes between turns: new memories + radio status ("" if none)."""
+        parts: list[str] = []
+        if self.memory:
+            update = self.memory.build_memory_update()
+            if update:
+                parts.append(update)
+
+        # Include current radio station so the LLM can answer status questions
         # and include the exact name in remember() calls.
         from src.tools.player import get_radio_status
 
         _radio = get_radio_status()
         if _radio["active"] and _radio["station"]:
-            system_prompt += (
-                f"\n<radio_status>\nCurrently playing: {_radio['station']}\n</radio_status>"
+            parts.append(
+                f"<radio_status>\nCurrently playing: {_radio['station']}\n</radio_status>"
             )
-        return system_prompt
+        return "\n".join(parts)
 
     def _speak_with_ui(self, text: str) -> None:
         """Speak text and mirror it to the UI chat view."""
