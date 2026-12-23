@@ -78,7 +78,7 @@ Mic → Wake Word (openWakeWord) → STT (faster-whisper)
   | Claude | `ANTHROPIC_API_KEY` in `.env` |
   | Gemini | `GOOGLE_API_KEY` in `.env` |
 
-- **Optional integrations:** `TODOIST_API_TOKEN` + `TODOIST_PROJECT_ID` (shopping list), `NOTION_API_KEY` + `NOTION_RECIPES_DB_ID` (recipe lookup)
+- **Optional integrations:** `FAMILY_LISTS_PROJECT` + `FAMILY_LISTS_API_KEY` + `FAMILY_LISTS_EMAIL` + `FAMILY_LISTS_PASSWORD` (shopping list), `NOTION_API_KEY` + `NOTION_RECIPES_DB_ID` (recipe lookup)
 
 ---
 
@@ -161,7 +161,7 @@ The router selects the best available backend automatically:
 | Weather (current + forecast) | Open-Meteo (free, no key) |
 | Web search | DuckDuckGo (free, no key) |
 | Time / date (any timezone) | System + geocoding |
-| Shopping list (add + view) | Todoist API |
+| Shopping list (add + view) | Family Lists (own app, Firestore) |
 | Timers (set + cancel) | Background thread |
 | Internet radio (play + stop + volume) | Radio Browser API + mpv |
 | Recipe lookup | Notion family recipe DB |

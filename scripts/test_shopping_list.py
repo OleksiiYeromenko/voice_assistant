@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Manual test for Todoist shopping list tools.
+"""Manual test for the shopping list tools. It makes no sound and does not need the assistant.
 
 Usage:
-  uv run scripts/test_todoist.py list
-  uv run scripts/test_todoist.py add "milk"
-  uv run scripts/test_todoist.py add "eggs" "butter" "bread"
+  uv run scripts/test_shopping_list.py list
+  uv run scripts/test_shopping_list.py add "milk"
+  uv run scripts/test_shopping_list.py add "eggs" "butter" "bread"
 """
 
 import sys
@@ -23,7 +23,7 @@ if _env.exists():
             k, _, v = line.partition("=")
             os.environ.setdefault(k.strip(), v.strip())
 
-from src.tools.executor import get_shopping_list, add_to_shopping_list
+from src.tools.shopping_list import get_shopping_list, add_to_shopping_list
 
 
 def cmd_list():

@@ -100,10 +100,10 @@ tools:
     provider: "open-meteo"    # Free, no API key needed
   web_search:
     provider: "duckduckgo"    # Free, no API key needed
-  todoist:
-    # Set TODOIST_API_TOKEN and TODOIST_PROJECT_ID in .env
-    # API token: todoist.com → Settings → Integrations → Developer → API token
-    # Project ID: open the Shopping project in Todoist web, copy the number from the URL
+  family_lists:
+    # The shopping list is in the family's own app. Set these in .env:
+    # FAMILY_LISTS_PROJECT, FAMILY_LISTS_API_KEY, FAMILY_LISTS_EMAIL, FAMILY_LISTS_PASSWORD
+    # FAMILY_LISTS_LIST is the name of the list. Without it, the name is "Groceries".
   vacuum:
     ip: "192.168.1.12"   # Valetudo robot on LAN
 

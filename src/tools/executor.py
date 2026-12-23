@@ -9,9 +9,10 @@ import inspect
 import logging
 from typing import Any
 
-from src.tools.http_utils import http_get, http_post
+from src.tools.http_utils import http_get
 from src.tools.player import play_radio, set_volume, stop_playback
 from src.tools.recipes import GET_RECIPE_TOOL, get_recipe
+from src.tools.shopping_list import add_to_shopping_list, get_shopping_list
 from src.tools.timers import cancel_timer, set_timer
 from src.tools.vacuum import start_vacuum
 
@@ -81,7 +82,7 @@ SHOPPING_LIST_TOOL = {
     "type": "function",
     "function": {
         "name": "add_to_shopping_list",
-        "description": "Add an item to the Todoist shopping list.",
+        "description": "Add an item to the shopping list.",
         "parameters": {
             "type": "object",
             "required": ["item"],
@@ -463,78 +464,6 @@ def web_search(query: str) -> str:
         return (
             f"ERROR: Web search failed: {e}."
             " Tell the user the search failed; do not invent results."
-        )
-
-
-_TODOIST_API = "https://api.todoist.com/api/v1"
-
-
-def _todoist_headers() -> dict:
-    import os
-
-    token = os.getenv("TODOIST_API_TOKEN", "")
-    return {"Authorization": f"Bearer {token}"}
-
-
-def _todoist_project_id() -> str:
-    import os
-
-    return os.getenv("TODOIST_PROJECT_ID", "")
-
-
-def get_shopping_list() -> str:
-    """Return all open tasks in the Todoist shopping list project."""
-    import os
-
-    if not os.getenv("TODOIST_API_TOKEN"):
-        return (
-            "ERROR: TODOIST_API_TOKEN is not configured."
-            " Tell the user the shopping list is unavailable until Todoist is set up."
-        )
-
-    try:
-        project_id = _todoist_project_id()
-        params = {"project_id": project_id} if project_id else {}
-        r = http_get(f"{_TODOIST_API}/tasks", headers=_todoist_headers(), params=params, timeout=8)
-        body = r.json()
-        tasks = body.get("results", body) if isinstance(body, dict) else body
-        if not tasks:
-            return "The shopping list is empty."
-        items = [t["content"] for t in tasks]
-        log.info(f"Fetched {len(items)} items from Todoist")
-        return "Shopping list: " + ", ".join(items) + "."
-    except Exception as e:
-        log.error(f"Todoist fetch failed: {e}")
-        return (
-            f"ERROR: Could not fetch shopping list: {e}."
-            " Tell the user the fetch failed; do not invent items."
-        )
-
-
-def add_to_shopping_list(item: str) -> str:
-    """Add item to Todoist shopping list."""
-    import os
-
-    if not os.getenv("TODOIST_API_TOKEN"):
-        return (
-            "ERROR: TODOIST_API_TOKEN is not configured."
-            " Tell the user the shopping list is unavailable until Todoist is set up."
-        )
-
-    project_id = _todoist_project_id()
-    payload: dict = {"content": item}
-    if project_id:
-        payload["project_id"] = project_id
-
-    try:
-        http_post(f"{_TODOIST_API}/tasks", headers=_todoist_headers(), json=payload, timeout=3)
-        log.info(f"Added to Todoist: {item}")
-        return f"Added '{item}' to the shopping list."
-    except Exception as e:
-        log.error(f"Todoist add failed: {e}")
-        return (
-            f"ERROR: Could not add '{item}' to shopping list: {e}."
-            " Tell the user the item was NOT saved."
         )
 
 
